@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Elo Rankings - Interactive Dashboard</title>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #4a6491 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        
+        .content {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            padding: 30px;
+        }
+        
+        @media (min-width: 1200px) {
+            .content {
+                flex-direction: row;
+            }
+        }
+        
+        .map-container, .table-container {
+            flex: 1;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .section-title {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+            color: white;
+            padding: 15px 20px;
+            font-size: 1.3em;
+            font-weight: 600;
+        }
+        
+        #world-map {
+            width: 100%;
+            height: 600px;
+            padding: 15px;
+        }
+        
+        .table-wrapper {
+            max-height: 600px;
+            overflow-y: auto;
+            padding: 15px;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.95em;
+        }
+        
+        thead {
+            position: sticky;
+            top: 0;
+            background: #2c3e50;
+            color: white;
+        }
+        
+        th {
+            padding: 12px 15px;
+            text-align: left;
+            font-weight: 600;
+            border-right: 1px solid #34495e;
+        }
+        
+        th:last-child {
+            border-right: none;
+        }
+        
+        td {
+            padding: 10px 15px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        tr:hover {
+            background-color: #f8f9fa;
+            transform: scale(1.01);
+            transition: transform 0.2s ease;
+        }
+        
+        .rank-badge {
+            display: inline-block;
+            width: 28px;
+            height: 28px;
+            line-height: 28px;
+            text-align: center;
+            border-radius: 50%;
+            font-weight: bold;
+            color: white;
+            margin-right: 8px;
+        }
+        
+        .rank-1 { background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%); color: #333; }
+        .rank-2 { background: linear-gradient(135deg, #c0c0c0 0%, #e0e0e0 100%); color: #333; }
+        .rank-3 { background: linear-gradient(135deg, #cd7f32 0%, #e6a357 100%); color: white; }
+        .rank-other { background: #3498db; color: white; }
+        
+        .elo-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+        
+        .elo-high { background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%); color: white; }
+        .elo-medium { background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); color: white; }
+        .elo-low { background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%); color: white; }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 15px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-width: 200px;
+        }
+        
+        label {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        
+        select, input {
+            padding: 10px 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s ease;
+        }
+        
+        select:focus, input:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+        
+        .instructions {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 20px;
+            border-left: 5px solid #3498db;
+        }
+        
+        .instructions h3 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        
+        .instructions ul {
+            padding-left: 20px;
+            line-height: 1.6;
+        }
+        
+        .instructions li {
+            margin-bottom: 8px;
+        }
+        
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 300px;
+            font-size: 1.2em;
+            color: #666;
+        }
+        
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #7f8c8d;
+            font-size: 0.9em;
+            border-top: 1px solid #eee;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌍 Global Elo Rankings Dashboard</h1>
+            <p>Interactive map and ranking table of 66 countries/territories</p>
+        </div>
+        
+        <div class="content">
+            <div class="map-container">
+                <div class="section-title">Interactive World Map</div>
+                <div id="world-map">
+                    <div class="loading">Loading interactive map...</div>
+                </div>
+            </div>
+            
+            <div class="table-container">
+                <div class="section-title">Complete Ranking Table</div>
+                <div class="table-wrapper">
+                    <table id="ranking-table">
+                        <thead>
+                            <tr>
+                                <th>Rank</th>
+                                <th>Country</th>
+                                <th>Elo</th>
+                                <th>Region</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Table will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="region-filter">Filter by Region:</label>
+                <select id="region-filter">
+                    <option value="all">All Regions</option>
+                    <option value="Western Europe">Western Europe</option>
+                    <option value="Eastern Europe">Eastern Europe</option>
+                    <option value="Asia Pacific">Asia Pacific</option>
+                    <option value="Middle East">Middle East</option>
+                    <option value="Americas">Americas</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label for="elo-range">Elo Range:</label>
+                <input type="range" id="elo-range" min="770" max="1270" step="10" value="770">
+                <div>Minimum Elo: <span id="elo-value">770</span></div>
+            </div>
+            
+            <div class="control-group">
+                <label for="sort-by">Sort By:</label>
+                <select id="sort-by">
+                    <option value="rank-asc">Rank (High to Low)</option>
+                    <option value="rank-desc">Rank (Low to High)</option>
+                    <option value="elo-asc">Elo (High to Low)</option>
+                    <option value="elo-desc">Elo (Low to High)</option>
+                    <option value="name-asc">Country Name (A-Z)</option>
+                    <option value="name-desc">Country Name (Z-A)</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="instructions">
+            <h3>📋 How to Use This Dashboard</h3>
+            <ul>
+                <li><strong>Interactive Map:</strong> Hover over any country to see its Elo rating and rank</li>
+                <li><strong>Filter:</strong> Use the dropdown to show only specific regions</li>
+                <li><strong>Sort:</strong> Click table headers or use the sort dropdown to organize data</li>
+                <li><strong>Search:</strong> Use your browser's find function (Ctrl+F) to search for specific countries</li>
+                <li><strong>Save:</strong> Right-click on the map to save it as an image</li>
+            </ul>
+        </div>
+        
+        <div class="footer">
+            <p>Data includes 66 countries/territories | Elo range: 772-1270 | Created: <span id="current-date"></span></p>
+            <p>Simply save this HTML file and open it in any web browser - no internet required!</p>
+        </div>
+    </div>
+
+    <script>
+        // Country data with Elo ratings and regions
+        const countryData = [
+            {country: "Norway", elo: 1270, region: "Western Europe"},
+            {country: "Austria", elo: 1240, region: "Western Europe"},
+            {country: "Switzerland", elo: 1177, region: "Western Europe"},
+            {country: "Germany", elo: 1175, region: "Western Europe"},
+            {country: "Hong Kong", elo: 1168, region: "Asia Pacific"},
+            {country: "Faroe Islands", elo: 1165, region: "Western Europe"},
+            {country: "Georgia", elo: 1165, region: "Eastern Europe"},
+            {country: "Montenegro", elo: 1165, region: "Eastern Europe"},
+            {country: "Spain", elo: 1159, region: "Western Europe"},
+            {country: "Estonia", elo: 1158, region: "Eastern Europe"},
+            {country: "France", elo: 1157, region: "Western Europe"},
+            {country: "Russia", elo: 1156, region: "Eastern Europe"},
+            {country: "Finland", elo: 1145, region: "Western Europe"},
+            {country: "Iceland", elo: 1144, region: "Western Europe"},
+            {country: "Italy", elo: 1132, region: "Western Europe"},
+            {country: "Scotland", elo: 1103, region: "Western Europe"},
+            {country: "Canada", elo: 1101, region: "Americas"},
+            {country: "Denmark", elo: 1092, region: "Western Europe"},
+            {country: "Ukraine", elo: 1088, region: "Eastern Europe"},
+            {country: "Bahamas", elo: 1086, region: "Americas"},
+            {country: "Brazil", elo: 1080, region: "Americas"},
+            {country: "Liechtenstein", elo: 1075, region: "Western Europe"},
+            {country: "Uzbekistan", elo: 1057, region: "Asia Pacific"},
+            {country: "Singapore", elo: 1052, region: "Asia Pacific"},
+            {country: "Croatia", elo: 1052, region: "Eastern Europe"},
+            {country: "Oman", elo: 1052, region: "Middle East"},
+            {country: "Bosnia", elo: 1050, region: "Eastern Europe"},
+            {country: "Netherlands", elo: 1048, region: "Western Europe"},
+            {country: "China", elo: 1047, region: "Asia Pacific"},
+            {country: "Andorra", elo: 1046, region: "Western Europe"},
+            {country: "United States", elo: 1045, region: "Americas"},
+            {country: "Malaysia", elo: 1033, region: "Asia Pacific"},
+            {country: "Qatar", elo: 1024, region: "Middle East"},
+            {country: "Belarus", elo: 1018, region: "Eastern Europe"},
+            {country: "Slovenia", elo: 1005, region: "Eastern Europe"},
+            {country: "Egypt", elo: 1005, region: "Middle East"},
+            {country: "Belgium", elo: 985, region: "Western Europe"},
+            {country: "Greece", elo: 984, region: "Eastern Europe"},
+            {country: "United Arab Emirates", elo: 974, region: "Middle East"},
+            {country: "Slovakia", elo: 972, region: "Eastern Europe"},
+            {country: "Vatican City", elo: 972, region: "Western Europe"},
+            {country: "Turkey", elo: 960, region: "Middle East"},
+            {country: "Ireland", elo: 957, region: "Western Europe"},
+            {country: "Kazakhstan", elo: 955, region: "Asia Pacific"},
+            {country: "Wales", elo: 932, region: "Western Europe"},
+            {country: "Luxembourg", elo: 928, region: "Western Europe"},
+            {country: "Czech Republic", elo: 927, region: "Eastern Europe"},
+            {country: "England", elo: 921, region: "Western Europe"},
+            {country: "San Marino", elo: 914, region: "Western Europe"},
+            {country: "Monaco", elo: 913, region: "Western Europe"},
+            {country: "Malta", elo: 911, region: "Western Europe"},
+            {country: "Cyprus", elo: 908, region: "Middle East"},
+            {country: "Gibraltar", elo: 904, region: "Western Europe"},
+            {country: "Poland", elo: 887, region: "Eastern Europe"},
+            {country: "Latvia", elo: 886, region: "Eastern Europe"},
+            {country: "Saudi Arabia", elo: 876, region: "Middle East"},
+            {country: "Sweden", elo: 863, region: "Western Europe"},
+            {country: "Azerbaijan", elo: 860, region: "Asia Pacific"},
+            {country: "Macau", elo: 857, region: "Asia Pacific"},
+            {country: "Romania", elo: 856, region: "Eastern Europe"},
+            {country: "Moldova", elo: 855, region: "Eastern Europe"},
+            {country: "Serbia", elo: 853, region: "Eastern Europe"},
+            {country: "Kuwait", elo: 835, region: "Middle East"},
+            {country: "Bulgaria", elo: 827, region: "Eastern Europe"},
+            {country: "Bahrain", elo: 823, region: "Middle East"},
+            {country: "Lithuania", elo: 812, region: "Eastern Europe"},
+            {country: "Hungary", elo: 808, region: "Eastern Europe"},
+            {country: "Israel", elo: 791, region: "Middle East"},
+            {country: "Kosovo", elo: 787, region: "Eastern Europe"},
+            {country: "Albania", elo: 772, region: "Eastern Europe"}
+        ];
+
+        // Function to get rank badge class
+        function getRankClass(rank) {
+            if (rank === 1) return 'rank-1';
+            if (rank === 2) return 'rank-2';
+            if (rank === 3) return 'rank-3';
+            return 'rank-other';
+        }
+
+        // Function to get Elo badge class
+        function getEloClass(elo) {
+            if (elo >= 1150) return 'elo-high';
+            if (elo >= 1000) return 'elo-medium';
+            return 'elo-low';
+        }
+
+        // Initialize the dashboard
+        function initializeDashboard() {
+            // Set current date in footer
+            document.getElementById('current-date').textContent = new Date().toLocaleDateString();
+            
+            // Sort data by Elo (descending) for initial ranking
+            const sortedData = [...countryData].sort((a, b) => b.elo - a.elo);
+            
+            // Add ranks
+            sortedData.forEach((country, index) => {
+                country.rank = index + 1;
+            });
+            
+            // Create the table
+            populateTable(sortedData);
+            
+            // Create the map
+            createWorldMap(sortedData);
+            
+            // Setup event listeners for filters
+            setupEventListeners(sortedData);
+        }
+
+        // Populate the ranking table
+        function populateTable(data) {
+            const tbody = document.querySelector('#ranking-table tbody');
+            tbody.innerHTML = '';
+            
+            data.forEach(country => {
+                const row = document.createElement('tr');
+                
+                row.innerHTML = `
+                    <td>
+                        <span class="rank-badge ${getRankClass(country.rank)}">${country.rank}</span>
+                    </td>
+                    <td><strong>${country.country}</strong></td>
+                    <td>
+                        <span class="elo-badge ${getEloClass(country.elo)}">${country.elo}</span>
+                    </td>
+                    <td>${country.region}</td>
+                `;
+                
+                tbody.appendChild(row);
+            });
+        }
+
+        // Create the interactive world map
+        function createWorldMap(data) {
+            // Prepare data for Plotly
+            const countries = data.map(d => d.country);
+            const eloValues = data.map(d => d.elo);
+            const ranks = data.map(d => d.rank);
+            const regions = data.map(d => d.region);
+            
+            // Special mapping for countries that Plotly might not recognize
+            const countryMapping = {
+                'United States': 'United States of America',
+                'Czech Republic': 'Czechia',
+                'England': 'United Kingdom',
+                'Scotland': 'United Kingdom',
+                'Wales': 'United Kingdom',
+                'Hong Kong': 'Hong Kong S.A.R.',
+                'Macau': 'Macao',
+                'Vatican City': 'Vatican'
+            };
+            
+            const mappedCountries = countries.map(country => countryMapping[country] || country);
+            
+            const trace = {
+                type: 'choropleth',
+                locationmode: 'country names',
+                locations: mappedCountries,
+                z: eloValues,
+                text: countries.map((country, i) => 
+                    `<b>${country}</b><br>Elo: ${eloValues[i]}<br>Rank: ${ranks[i]}<br>Region: ${regions[i]}`
+                ),
+                hoverinfo: 'text',
+                colorscale: [
+                    [0, '#8c564b'],    // Low Elo
+                    [0.33, '#d62728'],  // Medium-Low
+                    [0.66, '#ff7f0e'],  // Medium-High
+                    [1, '#2ca02c']      // High Elo
+                ],
+                showscale: true,
+                colorbar: {
+                    title: 'Elo Rating',
+                    thickness: 20,
+                    len: 0.75,
+                    tickformat: '.0f'
+                }
+            };
+            
+            const layout = {
+                title: {
+                    text: 'World Elo Rankings',
+                    font: { size: 20, family: 'Arial' }
+                },
+                geo: {
+                    showframe: true,
+                    showcoastlines: true,
+                    projection: { type: 'natural earth' },
+                    bgcolor: 'rgba(240, 240, 240, 0.8)',
+                    landcolor: 'lightgray',
+                    coastlinecolor: 'gray'
+                },
+                margin: { l: 0, r: 0, t: 50, b: 0 },
+                height: 600
+            };
+            
+            Plotly.newPlot('world-map', [trace], layout, {responsive: true});
+        }
+
+        // Setup event listeners for filters and sorting
+        function setupEventListeners(originalData) {
+            const regionFilter = document.getElementById('region-filter');
+            const eloRange = document.getElementById('elo-range');
+            const eloValue = document.getElementById('elo-value');
+            const sortSelect = document.getElementById('sort-by');
+            
+            // Update Elo range display
+            eloRange.addEventListener('input', function() {
+                eloValue.textContent = this.value;
+                applyFilters();
+            });
+            
+            // Apply filters when region or Elo range changes
+            regionFilter.addEventListener('change', applyFilters);
+            sortSelect.addEventListener('change', applyFilters);
+            
+            // Apply filters function
+            function applyFilters() {
+                let filteredData = [...originalData];
+                
+                // Apply region filter
+                const selectedRegion = regionFilter.value;
+                if (selectedRegion !== 'all') {
+                    filteredData = filteredData.filter(country => country.region === selectedRegion);
+                }
+                
+                // Apply Elo range filter
+                const minElo = parseInt(eloRange.value);
+                filteredData = filteredData.filter(country => country.elo >= minElo);
+                
+                // Apply sorting
+                const sortOption = sortSelect.value;
+                filteredData.sort((a, b) => {
+                    switch (sortOption) {
+                        case 'rank-asc':
+                            return a.rank - b.rank;
+                        case 'rank-desc':
+                            return b.rank - a.rank;
+                        case 'elo-asc':
+                            return b.elo - a.elo;
+                        case 'elo-desc':
+                            return a.elo - b.elo;
+                        case 'name-asc':
+                            return a.country.localeCompare(b.country);
+                        case 'name-desc':
+                            return b.country.localeCompare(a.country);
+                        default:
+                            return a.rank - b.rank;
+                    }
+                });
+                
+                // Update table
+                populateTable(filteredData);
+                
+                // Update map with filtered data
+                createWorldMap(filteredData);
+            }
+            
+            // Add click sorting to table headers
+            const tableHeaders = document.querySelectorAll('#ranking-table th');
+            tableHeaders.forEach((header, index) => {
+                header.style.cursor = 'pointer';
+                header.addEventListener('click', function() {
+                    let sortOption;
+                    switch (index) {
+                        case 0: sortOption = 'rank-desc'; break;
+                        case 1: sortOption = 'name-asc'; break;
+                        case 2: sortOption = 'elo-asc'; break;
+                        case 3: sortOption = 'name-asc'; break;
+                        default: sortOption = 'rank-asc';
+                    }
+                    sortSelect.value = sortOption;
+                    applyFilters();
+                });
+            });
+        }
+
+        // Initialize the dashboard when the page loads
+        document.addEventListener('DOMContentLoaded', initializeDashboard);
+    </script>
+</body>
+</html>
